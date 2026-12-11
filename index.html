@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dezimalzahlen-Spielewelt</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Comic Neue","Comic Sans MS",Verdana,sans-serif;background:#eef4fb;color:#17263c;font-size:18px}
+main{max-width:760px;margin:0 auto;padding:14px}
+h1{font-size:28px;margin:8px 0}h2{font-size:22px;margin:6px 0}h3{font-size:18px;margin:18px 0 8px}
+.card{background:#fff;border:2px solid #c9d8ec;border-radius:16px;padding:14px;margin:12px 0}
+button{font:inherit;border:2px solid #2d5fa8;background:#fff;color:#17263c;border-radius:12px;padding:10px 16px;cursor:pointer;min-height:48px}
+button.main{background:#2d5fa8;color:#fff}
+button.sel{background:#ffd95a}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ok{background:#d5f2d5!important;border-color:#237a2f!important}
+.no{background:#ffdede!important;border-color:#b3261e!important}
+.msg{min-height:28px;font-weight:bold;margin:8px 0}
+input{font:inherit;width:90px;max-width:100%;padding:8px;border:2px solid #7d93b3;border-radius:8px;text-align:center}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #9db0cc;padding:5px;text-align:center}td input{width:100%}
+.f{display:inline-block;vertical-align:middle;text-align:center;line-height:1.15;font-weight:bold}
+.f span{display:block;padding:0 5px}.f span+span{border-top:3px solid currentColor}
+svg{width:100%;height:auto;display:block;touch-action:manipulation}
+.sol{color:#b3261e;font-size:15px;display:block}
+.items{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+</style>
+</head>
+<body><main id="app"></main>
+<script>
+'use strict';
+const app=document.getElementById('app');
+const R=n=>Math.floor(Math.random()*n), pick=a=>a[R(a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=R(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const sample=(a,n)=>shuffle(a).slice(0,n);
+const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+const com=x=>String(+x.toFixed(4)).replace('.',',');
+const num=s=>/^\s*\d+([.,]\d+)?\s*$/.test(s)?parseFloat(s.replace(',','.')):NaN;
+const eq=(a,b)=>Math.abs(a-b)<1e-9;
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const F=(z,n)=>`<span class="f"><span>${z}</span><span>${n}</span></span>`;
+function el(tag,html='',cls=''){const e=document.createElement(tag);e.innerHTML=html;if(cls)e.className=cls;return e}
+function btn(text,fn,cls=''){const b=el('button',text,cls);b.type='button';b.onclick=fn;return b}
+const stars={};
+const FELDER=['Zehntel und Hundertstel','Brüche erweitern','Am Zahlenstrahl','Zahlen vergleichen'];
+
+/* ---------- Start ---------- */
+function home(){
+  app.innerHTML='<h1>🏆 Dezimalzahlen-Spielewelt</h1><p>Erst spielen, dann trainieren wie in der Klassenarbeit.</p>';
+  const spiele=[[['🎨 Kästchen anmalen',malen],['🎈 Ballons platzen',ballons]],
+    [['🃏 Paare finden',memory],['⚙️ Erweiterungs-Maschine',maschine]],
+    [['🐸 Froschsprung',()=>frosch(0,10)],['⏱️ Wettlauf 12 bis 13',()=>frosch(12,10)]],
+    [['🐊 Krokodil füttern',kroko],['🚂 Zahlen-Zug',zug]]];
+  FELDER.forEach((name,i)=>{
+    const c=el('div',`<h2>${i+1}. ${name} ${stars[i]?'⭐'.repeat(stars[i]):''}</h2>`,'card'),r=el('div','','row');
+    spiele[i].forEach(([t,fn])=>r.append(btn(t,()=>{current=i;fn()})));
+    r.append(btn('📝 Wie in der Klassenarbeit',()=>arbeit([i]),'main'));
+    c.append(r);app.append(c);
+  });
+  const c=el('div','<h2>🎓 Probearbeit</h2><p>Alle vier Felder wie in der Klassenarbeit, mit Punkten.</p>','card');
+  c.append(btn('Probearbeit starten',()=>arbeit([0,1,2,3]),'main'));app.append(c);
+}
+let current=0;
+function frame(title,hint){
+  app.innerHTML='';app.append(btn('← Zurück',home));
+  app.append(el('h1',title),el('p',hint));
+  const c=el('div','','card'),m=el('div','','msg');m.setAttribute('aria-live','polite');app.append(c,m);window.scrollTo(0,0);
+  return [c,m];
+}
+/* Spielrunde: 8 Aufgaben, erster Versuch zählt */
+function runden(title,hint,make){
+  const [c,m]=frame(title,hint);let i=0,score=0;const N=8;
+  (function next(){
+    c.innerHTML='';m.textContent='';
+    if(i===N){
+      const s=score>=7?3:score>=5?2:1;stars[current]=Math.max(stars[current]||0,s);
+      c.append(el('h2',`${'⭐'.repeat(s)} ${score} von ${N} beim ersten Versuch richtig!`),btn('Noch einmal',()=>runden(title,hint,make),'main'));return;
+    }
+    c.append(el('p',`Aufgabe ${i+1} von ${N}`));let first=true;
+    make(c,(right,tip)=>{
+      if(right){if(first)score++;m.textContent='✅ Richtig!';c.style.pointerEvents='none';setTimeout(()=>{c.style.pointerEvents='';if(c.isConnected){i++;next()}},900)}
+      else{first=false;m.textContent='❌ Noch nicht. '+(tip||'Probier es noch einmal.')}
+    });
+  })();
+}
+function grid(k,onTap){
+  let s='<svg viewBox="0 0 202 202" style="max-width:300px">';
+  for(let i=0;i<100;i++)s+=`<rect data-i="${i}" x="${1+Math.floor(i/10)*20}" y="${1+(i%10)*20}" width="20" height="20" fill="${i<k?'#2d5fa8':'#fff'}" stroke="#7d93b3"/>`;
+  const d=el('div',s+'</svg>');
+  if(onTap)d.firstChild.onclick=e=>{const i=e.target.dataset.i;if(i!==undefined)onTap(+i+1)};
+  return d;
+}
+function malen(){runden('🎨 Kästchen anmalen','Tippe auf das letzte Kästchen, das angemalt werden soll. Gefüllt wird spaltenweise.',(c,done)=>{
+  const t=Math.random()<.5, z=t?1+R(9):1+R(99), k=t?z*10:z; let val=0;
+  c.append(el('h2',`Male an: ${Math.random()<.5?F(z,t?10:100):com(k/100)}`));
+  const box=el('div'),count=el('p','0 Kästchen angemalt');
+  const draw=v=>{val=v;box.innerHTML='';box.append(grid(v,draw));count.textContent=v+' Kästchen angemalt'};
+  draw(0);c.append(box,count,btn('Prüfen',()=>done(val===k,'Eine ganze Spalte ist 1 Zehntel.'),'main'));
+})}
+function ballons(){runden('🎈 Ballons platzen','Welcher Ballon hat denselben Wert?',(c,done)=>{
+  const z=1+R(9), v=pick([z/10,z/100,(10*z+1+R(9))/100]);
+  const den=eq(v*10,Math.round(v*10))?10:100;
+  c.append(el('h2',`Gesucht: ${F(Math.round(v*den),den)}`));
+  const opts=new Set([v]);for(const o of shuffle([v*10,v/10,v+.1,v+.01,z/10,z/100,v+1])){if(opts.size<4&&o<10&&eq(o*100,Math.round(o*100))&&![...opts].some(x=>eq(x,o)))opts.add(o)}
+  for(let a=11;opts.size<4;a+=13)if(![...opts].some(x=>eq(x,a/100)))opts.add(a/100);
+  const r=el('div','','row');
+  shuffle([...opts]).forEach(o=>{const b=btn(com(o),()=>{b.classList.add(eq(o,v)?'ok':'no');done(eq(o,v),'Schau auf die Stellen nach dem Komma.')});b.style.cssText='border-radius:50%;width:110px;height:120px;font-size:24px';r.append(b)});
+  c.append(r);
+})}
+const BRUECHE=[[1,2],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5],[1,20],[3,20],[9,20],[1,25],[3,25],[1,50],[7,50],[11,20],[6,25]];
+function memory(){
+  const [c,m]=frame('🃏 Paare finden','Finde immer Bruch und Dezimalzahl mit demselben Wert.');
+  const vals=[];for(const b of shuffle(BRUECHE)){if(vals.length<6&&!vals.some(v=>eq(v[0]/v[1],b[0]/b[1])))vals.push(b)}
+  const cards=shuffle(vals.flatMap(([z,n])=>[{v:z/n,h:F(z,n)},{v:z/n,h:com(z/n)}]));
+  const g=el('div');g.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:8px';
+  let open=[],found=0,tries=0,lock=false;
+  cards.forEach(k=>{const b=btn('❓',()=>{
+    if(lock||b.dataset.done||open.some(o=>o.b===b))return;b.innerHTML=k.h;open.push({b,k});
+    if(open.length<2)return;tries++;const [x,y]=open;
+    if(eq(x.k.v,y.k.v)){[x,y].forEach(o=>{o.b.classList.add('ok');o.b.dataset.done=1});open=[];
+      if(++found===6){stars[current]=Math.max(stars[current]||0,tries<=9?3:tries<=13?2:1);m.textContent=`🎉 Alle Paare in ${tries} Zügen!`;c.append(btn('Noch einmal',memory,'main'))}}
+    else{lock=true;setTimeout(()=>{[x,y].forEach(o=>o.b.innerHTML='❓');open=[];lock=false},1400)}
+  });b.style.height='86px';g.append(b)});
+  c.append(g);
+}
+function maschine(){runden('⚙️ Erweiterungs-Maschine','Stelle die Maschine richtig ein: Mit welcher Zahl muss sie malnehmen?',(c,done)=>{
+  const [z,n]=pick(BRUECHE),to=10%n?100:10,k=to/n;
+  c.append(el('h2',`${F(z,n)} → ⚙️ mal ❓ → ${F('?',to)}`));
+  const r=el('div','','row');
+  const opts=new Set([k]);for(const o of shuffle([2,4,5,10,20,25,50]))if(opts.size<4)opts.add(o);
+  [...opts].sort((a,b)=>a-b).forEach(o=>{const b=btn('mal '+o,()=>{
+    if(o!==k){b.classList.add('no');done(false,`Rechne: ${n} mal wie viel ist ${to}?`);return}
+    r.style.pointerEvents='none';b.classList.add('ok');
+    c.append(el('h3',`Die Maschine liefert ${F(z*k,to)}. Wie heißt die Dezimalzahl?`));
+    const i=el('input');i.inputMode='decimal';i.dataset.sol=com(z/n);const p=el('div','','row');
+    p.append(i,btn('Prüfen',()=>done(eq(num(i.value),z/n),'Zehntel: 1 Stelle, Hundertstel: 2 Stellen.'),'main'));c.append(p);i.focus();
+  });r.append(b)});
+  c.append(r);
+})}
+/* ---------- Zahlenstrahl ---------- */
+function strahl(a,parts,marks,onTap){
+  const X=i=>30+i*640/parts;let s='<svg viewBox="0 0 700 130"><rect width="700" height="130" fill="transparent"/><line x1="10" y1="75" x2="690" y2="75" stroke="#17263c" stroke-width="3"/>';
+  for(let i=0;i<=parts;i++){const h=parts===10||i%2===0?16:9;s+=`<line x1="${X(i)}" y1="${75-h}" x2="${X(i)}" y2="${75+h}" stroke="#17263c" stroke-width="3"/>`}
+  s+=`<text x="30" y="118" font-size="24" text-anchor="middle">${a}</text><text x="670" y="118" font-size="24" text-anchor="middle">${a+1}</text>`;
+  for(const [i,t] of marks)s+=`<path d="M${X(i)-11} 40h22L${X(i)} 62Z" fill="#c4301c"/><text x="${X(i)}" y="30" font-size="24" font-weight="bold" text-anchor="middle">${t}</text>`;
+  const d=el('div',s+'</svg>'),svg=d.firstChild;
+  if(onTap)svg.onclick=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*700;onTap(Math.max(0,Math.min(parts,Math.round((x-30)*parts/640))))};
+  return d;
+}
+function frosch(a,parts){runden(a?'⏱️ Wettlauf 12 bis 13':'🐸 Froschsprung','Tippe auf die richtige Stelle am Zahlenstrahl.',(c,done)=>{
+  const i=1+R(parts-1),v=a+i/parts;
+  c.append(el('h2',`${a?'Zielzeit':'Spring zu'}: ${!a&&i===5&&Math.random()<.7?F(1,2):com(v)}${a?' s':''}`));
+  const box=el('div');const draw=(j)=>{box.innerHTML='';box.append(strahl(a,parts,j===undefined?[]:[[j,a?'🏃':'🐸']],t=>{draw(t);done(t===i,'Zähle die Teilstriche von links.')}))};
+  draw();c.append(box);
+})}
+/* ---------- Vergleichen ---------- */
+function paar(){
+  const a=1+R(9),b=1+R(9);
+  return pick([[a/10,(10*a+b)/100],[a/100,a/10],[a/10,a/10],[(10*a+b)/100,b/10],[1+a/10,1+a/100],[R(99)/100+.01,R(9)/10+.1]]);
+}
+const zeichen=(a,b)=>eq(a,b)?'=':a<b?'<':'>';
+function kroko(){runden('🐊 Krokodil füttern','Das Maul zeigt zur größeren Zahl. Welches Zeichen passt?',(c,done)=>{
+  let [x,y]=shuffle(paar());const same=eq(x,y);
+  c.append(el('h2',`<div style="text-align:center;font-size:36px">${com(x)} &nbsp;🐊&nbsp; ${same?com(y)+'0':com(y)}</div>`));
+  const r=el('div','','row');r.style.justifyContent='center';
+  ['<','=','>'].forEach(s=>{const b=btn(s.replace('<','&lt;'),()=>{const ok=s===zeichen(x,y);b.classList.add(ok?'ok':'no');done(ok,'Tipp: Häng Nullen an und vergleiche Stelle für Stelle.')});b.style.cssText='font-size:36px;width:90px';r.append(b)});
+  c.append(r);
+})}
+function reihe(){const a=1+R(8);let b;do b=1+R(9);while(b===a);return shuffle([a/10,(10*b+a)/100,(10*a+b)/100,a/100])}
+function zug(){runden('🚂 Zahlen-Zug','Tippe die Wagen an: die kleinste Zahl zuerst.',(c,done)=>{
+  const v=reihe(),s=[...v].sort((a,b)=>a-b);let k=0;const zugE=el('h2','🚂'),r=el('div','','row');
+  v.forEach(x=>{const b=btn('🚃 '+com(x),()=>{
+    if(eq(x,s[k])){k++;b.disabled=true;b.className='';zugE.innerHTML+=` — ${com(x)}`;if(k===4)done(true)}
+    else{b.classList.add('no');setTimeout(()=>b.classList.remove('no'),700);done(false,'Welche Zahl ist jetzt die kleinste?')}
+  });r.append(b)});
+  c.append(zugE,r);
+})}
+
+/* ---------- Training wie in der Klassenarbeit ---------- */
+function arbeit(felder){
+  const probe=felder.length>1;
+  app.innerHTML='';app.append(btn('← Zurück',home),el('h1',probe?'🎓 Probearbeit':'📝 Wie in der Klassenarbeit: '+FELDER[felder[0]]),
+    el('p','Bearbeite zuerst alle Aufgaben ohne Stern. ★-Aufgaben sind freiwillig und bringen Zusatzpunkte.'));
+  const checks=[];
+  const task=(c,title,pts,star)=>c.append(el('h3',`${star?'★ Erweitert (freiwillig): ':''}${title} (${pts} ${star?'ZP':'P.'})`));
+  const mark=(e,ok,sol)=>{e.classList.remove('ok','no');e.classList.add(ok?'ok':'no');let n=e.parentNode.querySelector(':scope>.sol[data-for="'+e.dataset.id+'"]');if(n)n.remove();
+    if(!ok&&sol){n=el('span','richtig: '+sol,'sol');n.dataset.for=e.dataset.id;e.parentNode.append(n)}};
+  let id=0;
+  const inp=(sol,label)=>{const i=el('input');i.inputMode=String(sol).includes('/')?'text':'decimal';i.autocomplete='off';i.dataset.sol=sol;i.dataset.id=++id;i.setAttribute('aria-label',label||'Antwort');return i};
+  const reg=(feld,star,max,fn)=>checks.push({feld,star,max,fn});
+  const table=(c,head,rows)=>{const t=el('table','<tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>');rows.forEach(r=>{const tr=el('tr');r.forEach(x=>{const td=el('td');typeof x==='string'?td.innerHTML=x:td.append(x);tr.append(td)});t.append(tr)});c.append(t)};
+  /* items: [links, Lösung(Anzeige), Prüffunktion] */
+  const items=(c,feld,star,list)=>{const g=el('div','','items');list.forEach(([q,sol,test])=>{const d=el('div',`${q} = `),i=inp(sol);d.append(i);g.append(d);
+    reg(feld,star,1,()=>{const ok=test(i.value);mark(i,ok,sol);return ok?1:0})});c.append(g)};
+  const dez=(q,v)=>[q,com(v),s=>eq(num(s),v)];
+  /* Zahlen aus der echten Klassenarbeit werden nie verwendet */
+  const ohne=(a,b)=>a.filter(x=>!b.includes(x));
+
+  for(const f of felder){
+    const c=el('div',`<h2>Kompetenzfeld ${f+1}: ${FELDER[f]}</h2>`,'card');app.append(c);
+    if(f===0){
+      task(c,'1a Trage in die Stellenwerttafel ein',4);
+      const rows=[[1+R(8),10],[1+R(3),100],[pick(ohne(range(11,99),[27,60,39,71])),100],[10*pick([1,2,3,4,5,7,8,9]),100]];
+      table(c,['Bruch','E','z','h','Dezimalzahl'],shuffle(rows).map(([z,n])=>{const v=z/n,s=v.toFixed(2),cells=[inp(s[0],'Einer'),inp(s[2],'Zehntel'),inp(s[3],'Hundertstel'),inp(com(v),'Dezimalzahl')];
+        reg(f,false,1,()=>{const ok=cells.map((i,k)=>{const o=k<3?(i.value.trim()===i.dataset.sol||(k===2&&n===10&&['','-','–'].includes(i.value.trim()))):eq(num(i.value),v);mark(i,o,i.dataset.sol);return o});return ok.every(Boolean)?1:0});
+        return [F(z,n),...cells]}));
+      task(c,'1b Schreibe als Dezimalzahl',6);
+      items(c,f,false,shuffle([...sample([2,3,4,6,7,9],2).map(z=>[z,10]),...sample([1,3,4,5,6,7,9],2).map(z=>[z,100]),...sample(ohne(range(11,99),[27,39,60,71]),2).map(z=>[z,100])]).map(([z,n])=>dez(F(z,n),z/n)));
+      task(c,'Schreibe um (Brüche so tippen: 150/100)',3,true);
+      const a=pick(ohne(range(11,39),[17,20,30])),b=pick([102,205,407,509,603]),d=pick([103,208,305,407]);
+      items(c,f,true,[dez(F(a,10),a/10),dez(F(b,100),b/100),[com(d/100),d+'/100',s=>s.replace(/\s/g,'')===d+'/100']]);
+    }
+    if(f===1){
+      task(c,'2 Erst erweitern, dann als Dezimalzahl schreiben',5);
+      const list=sample(BRUECHE.filter(([z,n])=>!['1/2','3/5','3/4','7/20','9/50'].includes(z+'/'+n)),5);
+      table(c,['Bruch','erweitert mit','auf 10tel oder 100stel','Dezimalzahl'],list.map(([z,n])=>{
+        const to=10%n?100:10,k=to/n,a=inp(String(k),'erweitert mit'),w=inp(String(z*k),'Zähler'),u=inp(String(to),'Nenner'),d=inp(com(z/n),'Dezimalzahl'),box=el('div');
+        box.append(w,el('div','――'),u);
+        reg(f,false,1,()=>{const K=num(a.value),Z=num(w.value),N=num(u.value),good=(N===10||N===100)&&eq(Z/N,z/n);
+          const o=[good?K*n===N:K===k,good||false,good||false,eq(num(d.value),z/n)];[a,w,u,d].forEach((i,j)=>mark(i,o[j],i.dataset.sol));return o.every(Boolean)?1:0});
+        return [F(z,n),a,box,d]}));
+      task(c,'Schreibe als Bruch und kürze (z. B. 1/2)',3,true);
+      items(c,f,true,sample([20,25,40,45,55,75,80,8,12,5,15],3).map(h=>{const g=gcd(h,100),sol=h/g+'/'+100/g;return [com(h/100),sol,s=>s.replace(/\s/g,'')===sol]}));
+    }
+    if(f===2){
+      const lesen=(a)=>{task(c,'3a Welche Zahlen sind markiert?',3);const pos=sample([1,2,3,4,5,6,7,8,9],3).sort();
+        c.append(strahl(a,10,pos.map((p,i)=>[p,'ABC'[i]])));items(c,f,false,pos.map((p,i)=>dez('ABC'[i],a+p/10)))};
+      const setzen=(a,parts,pos,pts,star,title)=>{
+        const names=pos.map(p=>com(a+p/parts)),placed=names.map(()=>null);let act=0;
+        task(c,`${title}: ${names.join('   ')}`,pts,star);
+        c.append(el('p','Wähle eine Zahl und tippe dann auf den Zahlenstrahl.'));
+        const r=el('div','','row'),box=el('div');
+        const draw=()=>{r.innerHTML='';names.forEach((n,i)=>r.append(btn(n+(placed[i]!==null?' ✓':''),()=>{act=i;draw()},i===act?'sel':'')));
+          box.innerHTML='';const d=strahl(a,parts,placed.map((p,i)=>p===null?null:[p,names[i]]).filter(Boolean),t=>{placed[act]=t;const nx=placed.indexOf(null);if(nx>=0)act=nx;draw()});d.dataset.pos=pos.join();box.append(d)};
+        draw();const fb=el('div','','msg');c.append(r,box,fb);
+        reg(f,star,pos.length,()=>{const n=pos.filter((p,i)=>placed[i]===p).length;fb.innerHTML=names.map((nm,i)=>`${nm} ${placed[i]===pos[i]?'✅':'❌'}`).join(' &nbsp; ');
+          if(n<pos.length){fb.append(el('p','So ist es richtig:'),strahl(a,parts,pos.map((p,i)=>[p,names[i]])))}return n});
+      };
+      lesen(0);
+      setzen(0,10,sample([1,3,4,6,7,9],3),3,false,'3b Zeichne ein');
+      setzen(12,20,[pick([1,5,7]),pick([11,13]),pick([15,16,17])],3,true,'Zeichne ein');
+    }
+    if(f===3){
+      task(c,'4a Setze ein: <, > oder =',4);
+      const g=el('div','','items'),seen=['0.6,0.06','0.45,0.5','2.3,2.29'];
+      for(let k=0;k<4;){const [x,y]=paar();if(seen.includes(x+','+y))continue;seen.push(x+','+y);
+        const s=el('select');s.innerHTML='<option value="">?</option><option>&lt;</option><option>&gt;</option><option>=</option>';s.dataset.id=++id;s.dataset.sol=zeichen(x,y);s.style.cssText='font:inherit;padding:8px;margin:0 8px';s.setAttribute('aria-label','Zeichen');
+        const d=el('div');d.append(com(x),s,eq(x,y)?com(y)+'0':com(y));g.append(d);k++;
+        reg(f,false,1,()=>{const ok=s.value===s.dataset.sol;mark(s,ok,s.dataset.sol.replace('<','&lt;'));return ok?1:0})}
+      c.append(g);
+      const v=reihe(),so=[...v].sort((a,b)=>a-b);
+      task(c,'4b Ordne von klein nach groß: '+v.map(com).join('   '),2);
+      const r=el('div','','row'),cells=so.map(x=>inp(com(x),'Zahl'));cells.forEach((i,k)=>{const w=el('span');w.append(i);r.append(w);if(k<3)r.append('<')});c.append(r);
+      reg(f,false,2,()=>{const o=cells.map((i,k)=>{const ok=eq(num(i.value),so[k]);mark(i,ok,i.dataset.sol);return ok});return o.every(Boolean)?2:0});
+      const [p,q]=pick([['0,25','0,7'],['0,12','0,5'],['0,33','0,8'],['0,18','0,6']]);
+      task(c,`Mia sagt: „${p} ist größer als ${q}, weil ${p.split(',')[1]} größer als ${q.split(',')[1]} ist.“ Erkläre ihren Fehler.`,2,true);
+      const t=el('textarea');t.rows=3;t.style.cssText='width:100%;font:inherit';t.setAttribute('aria-label','Erklärung');const sol=el('div');
+      let self=0;c.append(t,sol);
+      checks.push({feld:f,star:true,max:2,self:true,fn:()=>{
+        if(!sol.firstChild){sol.append(el('p',`Beispiel: ${q} = ${q}0, also ${q.split(',')[1]}0 Hundertstel. Das ist mehr als ${p.split(',')[1]} Hundertstel. <b>Vergleiche selbst:</b> Wie viele Punkte gibst du dir?`));
+          const rr=el('div','','row');[0,1,2].forEach(n=>rr.append(btn(n+(n===1?' Punkt':' Punkte'),e=>{self=n;[...rr.children].forEach((b,j)=>b.classList.toggle('sel',j===n));update()})));sol.append(rr)}
+        return self}});
+    }
+  }
+  const res=el('div','','card');res.hidden=true;let update=()=>{};
+  app.append(btn('✔ Abgeben und prüfen',()=>{
+    const got=checks.map(k=>({k,n:k.fn()}));
+    update=()=>{got.forEach(g=>{if(g.k.self)g.n=g.k.fn()});
+      const sum=(f,s,key)=>got.filter(g=>g.k.feld===f&&g.k.star===s).reduce((a,g)=>a+(key==='max'?g.k.max:g.n),0);
+      res.innerHTML='<h2>Dein Ergebnis</h2>';
+      table(res,['Kompetenzfeld','Grundlegend','★ Zusatz','Tipp'],felder.map(f=>{const n=sum(f,false),m=sum(f,false,'max');
+        return [`${f+1}. ${FELDER[f]}`,`${n} / ${m}`,`${sum(f,true)} / ${sum(f,true,'max')}`,n/m>=.8?'💪 sitzt':n/m>=.5?'🙂 noch etwas üben':'🔁 spiel die Spiele zu diesem Feld']}))};
+    update();res.hidden=false;res.scrollIntoView({behavior:'smooth'});
+  },'main'),res,btn('Neue Zahlen',()=>arbeit(felder)));
+  window.scrollTo(0,0);
+}
+home();
+</script>
+</body>
+</html>
